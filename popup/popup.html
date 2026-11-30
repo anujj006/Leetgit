@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>LeetGit</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="head">
+        <div class="mark"><img src="../icons/icon128.png" alt="LeetGit logo" /></div>
+        <div>
+          <h1>LeetGit</h1>
+          <p class="tagline">Accepted solutions → GitHub, automatically</p>
+        </div>
+      </header>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>GitHub</h2>
+          <span class="pill" id="gh-pill">Not connected</span>
+        </div>
+
+        <div id="gh-setup" class="body">
+          <label class="label" for="token">Personal access token</label>
+          <input id="token" class="input" type="password" placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false" />
+          <p class="hint">
+            Fine-grained token with <b>Contents: Read and write</b> on the repo, or a classic token with the <b>repo</b> scope.
+            <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=LeetGit" target="_blank" rel="noreferrer">Create a token ↗</a>
+          </p>
+          <button id="connect" class="btn primary">Connect GitHub</button>
+        </div>
+
+        <div id="gh-repo" class="body" hidden>
+          <p class="who">
+            Signed in as <b id="gh-user"></b>
+            <button id="disconnect" class="link">Disconnect</button>
+          </p>
+          <label class="label" for="repo-filter">Repository</label>
+          <input id="repo-filter" class="input" placeholder="Filter repositories…" autocomplete="off" spellcheck="false" />
+          <select id="repo-select" class="input select"></select>
+          <div class="actions">
+            <button id="save-repo" class="btn primary">Save repository</button>
+            <button id="refresh" class="btn ghost">Reload list</button>
+          </div>
+        </div>
+
+        <p class="msg" id="gh-msg" role="status"></p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>LeetCode</h2>
+          <span class="pill" id="lc-pill">Checking…</span>
+        </div>
+        <p class="hint">
+          LeetGit reuses the session in this browser, so there is no password to enter. Every
+          <b>accepted</b> submission is pushed after it is judged.
+        </p>
+        <button id="open-leetcode" class="btn ghost">Open leetcode.com</button>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Recent pushes</h2>
+          <span class="pill quiet" id="target-pill">No repo</span>
+        </div>
+        <ul id="history" class="history">
+          <li class="empty">Nothing pushed yet.</li>
+        </ul>
+      </section>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
