@@ -3,72 +3,327 @@
   <head>
     <meta charset="utf-8" />
     <title>LeetGit</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Alatsi&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark"><img src="../icons/icon128.png" alt="" /></span>
+        <span class="wordmark">LeetGit</span>
+        <span class="pill" id="gh-pill">Not connected</span>
+      </div>
+      <div class="bar-actions">
+        <button
+          id="theme-toggle"
+          class="icon-btn"
+          type="button"
+          title="Switch to light mode"
+          aria-label="Switch to light mode"
+        >
+          <svg class="theme-icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.2" />
+            <path
+              d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <svg class="theme-icon moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M20.4 14.6A8.6 8.6 0 1 1 9.4 3.6a7 7 0 0 0 11 11z" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <a
+          class="icon-btn"
+          id="nav-help"
+          href="https://github.com/settings/tokens/new?scopes=repo&amp;description=LeetGit"
+          target="_blank"
+          rel="noreferrer"
+          title="Create a GitHub token"
+          aria-label="Create a GitHub token"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.6 9.3a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.3" stroke-linecap="round" />
+            <circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none" />
+          </svg>
+        </a>
+        <button id="nav-home" class="icon-btn" type="button" title="Dashboard" aria-label="Dashboard" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
+            <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
+            <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
+            <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+          </svg>
+        </button>
+        <button
+          id="nav-settings"
+          class="icon-btn"
+          type="button"
+          title="Account &amp; settings"
+          aria-label="Account and settings"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.1" />
+            <path
+              d="M19.4 14.2a1.7 1.7 0 0 0 .34 1.87l.06.06a1.7 1.7 0 1 1-2.4 2.4l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V20a1.7 1.7 0 1 1-3.4 0v-.11a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a1.7 1.7 0 1 1-2.4-2.4l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H4a1.7 1.7 0 1 1 0-3.4h.11a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a1.7 1.7 0 1 1 2.4-2.4l.06.06a1.7 1.7 0 0 0 1.87.34H9.7a1.7 1.7 0 0 0 1.03-1.56V4a1.7 1.7 0 1 1 3.4 0v.11a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a1.7 1.7 0 1 1 2.4 2.4l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.56 1.03H20a1.7 1.7 0 1 1 0 3.4h-.11a1.7 1.7 0 0 0-1.49 1.1z"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <p class="msg" id="gh-msg" role="status"></p>
+
     <main class="app">
-      <header class="head">
-        <div class="mark"><img src="../icons/icon128.png" alt="LeetGit logo" /></div>
-        <div>
-          <h1>LeetGit</h1>
-          <p class="tagline">Accepted solutions → GitHub, automatically</p>
-        </div>
-      </header>
-
-      <section class="card">
-        <div class="card-head">
-          <h2>GitHub</h2>
-          <span class="pill" id="gh-pill">Not connected</span>
-        </div>
-
-        <div id="gh-setup" class="body">
-          <label class="label" for="token">Personal access token</label>
-          <input id="token" class="input" type="password" placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false" />
-          <p class="hint">
-            Fine-grained token with <b>Contents: Read and write</b> on the repo, or a classic token with the <b>repo</b> scope.
-            <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=LeetGit" target="_blank" rel="noreferrer">Create a token ↗</a>
-          </p>
-          <button id="connect" class="btn primary">Connect GitHub</button>
-        </div>
-
-        <div id="gh-repo" class="body" hidden>
-          <p class="who">
-            Signed in as <b id="gh-user"></b>
-            <button id="disconnect" class="link">Disconnect</button>
-          </p>
-          <label class="label" for="repo-filter">Repository</label>
-          <input id="repo-filter" class="input" placeholder="Filter repositories…" autocomplete="off" spellcheck="false" />
-          <select id="repo-select" class="input select"></select>
-          <div class="actions">
-            <button id="save-repo" class="btn primary">Save repository</button>
-            <button id="refresh" class="btn ghost">Reload list</button>
+      <!-- ============================ SETUP ============================ -->
+      <div class="view" id="view-setup">
+        <section class="card" id="gh-setup">
+          <div class="card-head">
+            <div class="step">
+              <span class="step-badge">1</span>
+              <div class="step-text">
+                <h1 class="card-title">Connect your GitHub account</h1>
+                <p class="card-sub">Required to push accepted solutions</p>
+              </div>
+            </div>
+            <svg class="gh-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                clip-rule="evenodd"
+                d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+              />
+            </svg>
           </div>
-        </div>
 
-        <p class="msg" id="gh-msg" role="status"></p>
-      </section>
+          <div class="body">
+            <p class="hint">
+              LeetGit asks for <code>Contents: Read and write</code> on one repo — a fine-grained token, or a classic
+              token with the <code>repo</code> scope. It is only used to create commits when LeetCode marks a run
+              Accepted.
+            </p>
+            <label class="label" for="token">Personal access token</label>
+            <input
+              id="token"
+              class="input"
+              type="password"
+              placeholder="ghp_… or github_pat_…"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="connect" class="btn primary block">Connect GitHub</button>
+          </div>
+        </section>
 
-      <section class="card">
-        <div class="card-head">
-          <h2>LeetCode</h2>
-          <span class="pill" id="lc-pill">Checking…</span>
-        </div>
-        <p class="hint">
-          LeetGit reuses the session in this browser, so there is no password to enter. Every
-          <b>accepted</b> submission is pushed after it is judged.
-        </p>
-        <button id="open-leetcode" class="btn ghost">Open leetcode.com</button>
-      </section>
+        <section class="card" id="gh-repo">
+          <div class="card-head">
+            <div class="step">
+              <span class="step-badge muted">2</span>
+              <div class="step-text">
+                <h2 class="card-title">Target repository</h2>
+                <p class="card-sub">Accepted runs are committed here</p>
+              </div>
+            </div>
+            <span class="pill" id="repo-lock">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="4.5" y="10.5" width="15" height="10" rx="2.2" />
+                <path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7" />
+              </svg>
+              Step 1 first
+            </span>
+          </div>
 
-      <section class="card">
-        <div class="card-head">
-          <h2>Recent pushes</h2>
-          <span class="pill quiet" id="target-pill">No repo</span>
-        </div>
-        <ul id="history" class="history">
-          <li class="empty">Nothing pushed yet.</li>
-        </ul>
-      </section>
+          <div class="body">
+            <div class="account" id="repo-account" hidden>
+              <span class="check" aria-hidden="true">✓</span>
+              <b id="gh-user"></b>
+              <button id="manage-account" class="link" type="button">Manage</button>
+            </div>
+            <label class="label" for="repo-filter">Repository</label>
+            <input
+              id="repo-filter"
+              class="input"
+              placeholder="Filter repositories…"
+              autocomplete="off"
+              spellcheck="false"
+              disabled
+            />
+            <select id="repo-select" class="input select" disabled></select>
+            <div class="actions">
+              <button id="save-repo" class="btn primary" disabled>Save repository</button>
+              <button id="refresh" class="btn ghost" disabled>Reload list</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ========================== DASHBOARD ========================== -->
+      <div class="view" id="view-dashboard" hidden>
+        <section class="card">
+          <div class="repo-row">
+            <span class="folder" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M3.5 7.2A1.7 1.7 0 0 1 5.2 5.5h3.4l1.7 2h8.5a1.7 1.7 0 0 1 1.7 1.7v7.6a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z" />
+              </svg>
+            </span>
+            <div class="repo-text">
+              <p class="mono" id="dash-repo">No repository yet</p>
+              <p class="card-sub">
+                Branch <span class="mono" id="dash-branch">—</span> · <span id="dash-last">No pushes yet</span>
+              </p>
+            </div>
+          </div>
+          <div class="switch-row">
+            <span class="label">Auto-push on Accepted</span>
+            <span class="switch on" title="On whenever a repository is selected" aria-hidden="true">
+              <span class="knob"></span>
+            </span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div class="step-text">
+              <h2 class="card-title">Synced progress</h2>
+              <p class="card-sub">Difficulty of your last 20 pushes</p>
+            </div>
+            <p class="stat-big"><b id="stat-pushed">0</b><span>pushed</span></p>
+          </div>
+          <div class="bar">
+            <span class="bar-easy" id="bar-easy"></span>
+            <span class="bar-medium" id="bar-medium"></span>
+            <span class="bar-hard" id="bar-hard"></span>
+          </div>
+          <div class="tiles">
+            <div class="tile">
+              <span class="tile-label ok">Easy</span>
+              <b class="tile-value" id="stat-easy">0</b>
+            </div>
+            <div class="tile">
+              <span class="tile-label mid">Medium</span>
+              <b class="tile-value" id="stat-medium">0</b>
+            </div>
+            <div class="tile">
+              <span class="tile-label bad">Hard</span>
+              <b class="tile-value" id="stat-hard">0</b>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Recent pushes</h2>
+            <span class="pill quiet" id="target-pill">No repo</span>
+          </div>
+          <ul id="dash-recent" class="history">
+            <li class="empty">Nothing pushed yet.</li>
+          </ul>
+          <div class="actions">
+            <button id="view-all" class="btn ghost" type="button">View all pushes</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">LeetCode</h2>
+            <span class="pill" id="lc-pill">Checking…</span>
+          </div>
+          <p class="hint">
+            LeetGit reuses the session already in this browser, so there is no password to enter. Every
+            <b>accepted</b> submission is pushed after it is judged.
+          </p>
+          <button id="open-leetcode" class="btn ghost block">Open leetcode.com</button>
+        </section>
+      </div>
+
+      <!-- ========================== SETTINGS =========================== -->
+      <div class="view" id="view-settings" hidden>
+        <section class="card">
+          <div class="card-head">
+            <div class="step">
+              <span class="badge-icon">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path
+                    fill-rule="evenodd"
+                    clip-rule="evenodd"
+                    d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+                  />
+                </svg>
+              </span>
+              <div class="step-text">
+                <h2 class="card-title">GitHub account</h2>
+                <p class="card-sub" id="settings-note">No token saved yet.</p>
+              </div>
+            </div>
+          </div>
+          <div class="body">
+            <div class="account">
+              <span class="check" aria-hidden="true">✓</span>
+              <b id="settings-user">Not connected</b>
+              <button id="disconnect" class="link" type="button" disabled>Disconnect</button>
+            </div>
+            <p class="hint">
+              The token stays in this browser. Revoke it any time on GitHub and reconnect with a new one.
+              <a
+                href="https://github.com/settings/tokens/new?scopes=repo&amp;description=LeetGit"
+                target="_blank"
+                rel="noreferrer"
+                >Create a token ↗</a
+              >
+            </p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Repository &amp; branch</h2>
+          </div>
+          <div class="kv">
+            <span>Repository</span>
+            <b class="mono" id="settings-repo">No repository yet</b>
+          </div>
+          <div class="kv">
+            <span>Branch</span>
+            <b class="mono" id="settings-branch">—</b>
+          </div>
+          <div class="actions">
+            <button id="change-repo" class="btn primary" type="button" hidden>Change repository</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">About</h2>
+            <span class="pill" id="version-pill">v1.0.0</span>
+          </div>
+          <p class="hint">
+            LeetGit files every accepted LeetCode run as
+            <code>NNNN-slug/solution.ext</code> plus a small <code>README.md</code>, committed straight to your repo.
+          </p>
+        </section>
+      </div>
+
+      <!-- =========================== HISTORY =========================== -->
+      <div class="view" id="view-history" hidden>
+        <section class="card">
+          <div class="card-head">
+            <div class="step-text">
+              <h2 class="card-title">Push history</h2>
+              <p class="card-sub">Newest first</p>
+            </div>
+            <span class="pill" id="history-count">0</span>
+          </div>
+          <ul id="history" class="history">
+            <li class="empty">Nothing pushed yet.</li>
+          </ul>
+        </section>
+      </div>
     </main>
 
     <script src="popup.js"></script>

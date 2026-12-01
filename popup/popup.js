@@ -1,6 +1,30 @@
 const $ = (id) => document.getElementById(id);
 
-const state = { github: null, repos: [], loadedRepos: false };
+const state = { github: null, repos: [], loadedRepos: false, history: [] };
+
+const VIEWS = ['setup', 'dashboard', 'settings', 'history'];
+
+function applyTheme(theme) {
+  const light = theme === 'light';
+  document.documentElement.classList.toggle('light', light);
+  const label = light ? 'Switch to dark mode' : 'Switch to light mode';
+  $('theme-toggle').title = label;
+  $('theme-toggle').setAttribute('aria-label', label);
+}
+
+function showView(name) {
+  const view = VIEWS.includes(name) ? name : 'setup';
+  for (const key of VIEWS) $(`view-${key}`).hidden = key !== view;
+
+  const inSetup = view === 'setup';
+  $('nav-help').hidden = !inSetup;
+  $('nav-home').hidden = inSetup;
+  $('nav-settings').hidden = inSetup;
+  $('nav-home').classList.toggle('is-active', view === 'dashboard');
+  $('nav-settings').classList.toggle('is-active', view === 'settings');
+  document.body.dataset.view = view;
+  window.scrollTo(0, 0);
+}
 
 function ghHeaders(token) {
   return {
@@ -39,22 +63,70 @@ function timeAgo(at) {
 
 function paintGithub() {
   const connected = Boolean(state.github && state.github.token);
+  const repo = connected && state.github.repo ? state.github.repo : null;
+
   $('gh-setup').hidden = connected;
-  $('gh-repo').hidden = !connected;
+  $('gh-repo').classList.toggle('locked', !connected);
+  $('repo-lock').hidden = connected;
+  $('repo-account').hidden = !connected;
+  for (const id of ['repo-filter', 'repo-select', 'save-repo', 'refresh']) {
+    $(id).disabled = !connected;
+  }
 
   const pill = $('gh-pill');
-  pill.textContent = connected ? 'Connected' : 'Not connected';
-  pill.classList.toggle('good', connected);
+  pill.textContent = connected ? (repo ? 'Synced' : 'Setup') : 'Not connected';
+  pill.classList.toggle('good', Boolean(repo));
+  pill.classList.toggle('quiet', connected && !repo);
 
-  const repo = connected && state.github.repo ? state.github.repo.fullName : '';
   const target = $('target-pill');
-  target.textContent = repo || 'No repo';
+  target.textContent = repo ? repo.name : 'No repo';
   target.classList.toggle('quiet', !repo);
 
-  if (connected) {
-    $('gh-user').textContent = `@${state.github.user || 'github'}`;
-    if (!state.loadedRepos) loadRepos();
-  }
+  if (connected) $('gh-user').textContent = `@${state.github.user || 'github'}`;
+
+  const full = repo ? repo.fullName : 'No repository yet';
+  const branch = repo ? repo.branch : '—';
+  $('dash-repo').textContent = full;
+  $('dash-branch').textContent = branch;
+  $('settings-repo').textContent = full;
+  $('settings-branch').textContent = branch;
+  $('settings-user').textContent = connected ? `@${state.github.user || 'github'}` : 'Not connected';
+  $('settings-note').textContent = connected
+    ? 'Personal access token stored in this browser.'
+    : 'No token saved yet.';
+  $('disconnect').disabled = !connected;
+  $('change-repo').hidden = !connected;
+
+  if (connected && !state.loadedRepos) loadRepos();
+  paintStats();
+}
+
+function paintStats() {
+  const list = Array.isArray(state.history) ? state.history : [];
+  const ok = list.filter((item) => item.ok);
+  const known = ok.filter((item) => item.difficulty);
+
+  const count = (level) => known.filter((item) => String(item.difficulty).toLowerCase() === level).length;
+  const easy = count('easy');
+  const medium = count('medium');
+  const hard = count('hard');
+
+  $('stat-pushed').textContent = ok.length;
+  $('stat-easy').textContent = easy;
+  $('stat-medium').textContent = medium;
+  $('stat-hard').textContent = hard;
+
+  const total = Math.max(known.length, 1);
+  $('bar-easy').style.width = `${(easy / total) * 100}%`;
+  $('bar-medium').style.width = `${(medium / total) * 100}%`;
+  $('bar-hard').style.width = `${(hard / total) * 100}%`;
+
+  const last = list[0];
+  $('dash-last').textContent = last
+    ? `${last.ok ? 'Last push' : 'Last attempt'} ${timeAgo(last.at || Date.now())}`
+    : 'No pushes yet';
+
+  $('history-count').textContent = `${list.length}`;
 }
 
 function paintRepos() {
@@ -105,53 +177,119 @@ async function loadRepos() {
   }
 }
 
-function paintHistory(list) {
-  const ul = $('history');
+function buildRow(item) {
+  const li = document.createElement('li');
+  const top = document.createElement('div');
+  top.className = 'top';
+
+  const name = document.createElement('div');
+  name.className = item.ok ? 'name' : 'name bad';
+  const label = item.number ? `${item.number}. ${item.title || ''}` : item.title || 'Push failed';
+
+  if (item.ok && typeof item.url === 'string' && /^https?:\/\//.test(item.url)) {
+    const link = document.createElement('a');
+    link.href = item.url;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.textContent = label;
+    name.append(link);
+  } else {
+    name.textContent = label;
+  }
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = timeAgo(item.at || Date.now());
+
+  top.append(name, meta);
+
+  const sub = document.createElement('div');
+  sub.className = item.ok ? 'hint' : 'hint bad';
+  sub.textContent = item.ok
+    ? [item.folder, item.lang].filter(Boolean).join(' · ')
+    : item.message || 'Push failed';
+
+  li.append(top, sub);
+  return li;
+}
+
+function paintList(id, list, limit, emptyText) {
+  const ul = $(id);
   ul.innerHTML = '';
 
   if (!Array.isArray(list) || !list.length) {
     const li = document.createElement('li');
     li.className = 'empty';
-    li.textContent = 'Nothing pushed yet.';
+    li.textContent = emptyText;
     ul.append(li);
     return;
   }
 
-  for (const item of list) {
-    const li = document.createElement('li');
-    const top = document.createElement('div');
-    top.className = 'top';
+  for (const item of list.slice(0, limit)) ul.append(buildRow(item));
+}
 
-    const name = document.createElement('div');
-    name.className = item.ok ? 'name' : 'name bad';
-    const label = item.number ? `${item.number}. ${item.title || ''}` : item.title || 'Push failed';
+function paintHistory(list) {
+  state.history = Array.isArray(list) ? list : [];
+  paintList('history', state.history, 20, 'Nothing pushed yet.');
+  paintList('dash-recent', state.history, 3, 'Nothing pushed yet.');
+  paintStats();
+}
 
-    if (item.ok && typeof item.url === 'string' && /^https?:\/\//.test(item.url)) {
-      const link = document.createElement('a');
-      link.href = item.url;
-      link.target = '_blank';
-      link.rel = 'noreferrer';
-      link.textContent = label;
-      name.append(link);
-    } else {
-      name.textContent = label;
-    }
+const DIFFICULTY_IN_README = /\*\*Difficulty:\*\*\s*(Easy|Medium|Hard)/i;
 
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    meta.textContent = timeAgo(item.at || Date.now());
+async function fetchDifficulty(item) {
+  const repo = state.github && state.github.repo;
+  if (!repo || !item.folder) return '';
 
-    top.append(name, meta);
+  const path = `${item.folder}/README.md`;
+  const url = `https://api.github.com/repos/${repo.fullName}/contents/${path}?ref=${encodeURIComponent(repo.branch)}`;
+  const response = await fetch(url, { headers: ghHeaders(state.github.token) });
+  if (!response.ok) return '';
 
-    const sub = document.createElement('div');
-    sub.className = item.ok ? 'hint' : 'hint bad';
-    sub.textContent = item.ok
-      ? [item.folder, item.lang].filter(Boolean).join(' · ')
-      : item.message || 'Push failed';
+  const body = await response.json();
+  if (!body || !body.content) return '';
 
-    li.append(top, sub);
-    ul.append(li);
-  }
+  const text = atob(body.content.replace(/\s/g, ''));
+  const match = text.match(DIFFICULTY_IN_README);
+  if (!match) return '';
+
+  const level = match[1].toLowerCase();
+  return level.charAt(0).toUpperCase() + level.slice(1);
+}
+
+// Pushes recorded before difficulty was stored can recover it from the
+// README.md that background.js wrote into the same problem folder. Each entry
+// is attempted once — remembered in `difficultyTried` so a README that 404s is
+// not requested again on every popup open.
+function historyKey(item) {
+  return `${item.at || 0}|${item.folder || ''}`;
+}
+
+async function backfillDifficulty() {
+  if (!state.github || !state.github.token || !state.github.repo) return;
+  const missing = state.history.filter((item) => item.ok && item.folder && !item.difficulty);
+  if (!missing.length) return;
+
+  const store = await chrome.storage.local.get('difficultyTried');
+  const tried = new Set(Array.isArray(store.difficultyTried) ? store.difficultyTried : []);
+  const fresh = missing.filter((item) => !tried.has(historyKey(item)));
+  if (!fresh.length) return;
+
+  const levels = await Promise.all(fresh.map((item) => fetchDifficulty(item).catch(() => '')));
+  const found = new Map();
+  fresh.forEach((item, index) => {
+    if (levels[index]) found.set(item, levels[index]);
+    tried.add(historyKey(item));
+  });
+
+  await chrome.storage.local.set({ difficultyTried: [...tried].slice(-200) });
+
+  if (!found.size) return;
+  const repaired = state.history.map((item) =>
+    found.has(item) ? { ...item, difficulty: found.get(item) } : item
+  );
+  await chrome.storage.local.set({ history: repaired });
+  paintHistory(repaired);
 }
 
 async function checkLeetcode() {
@@ -168,14 +306,29 @@ async function checkLeetcode() {
 }
 
 async function init() {
-  chrome.action.setBadgeText({ text: '' });
+  try {
+    chrome.action.setBadgeText({ text: '' });
+  } catch (_) {
+    /* badge is cosmetic */
+  }
 
-  const { github, history } = await chrome.storage.local.get(['github', 'history']);
+  try {
+    $('version-pill').textContent = `v${chrome.runtime.getManifest().version}`;
+  } catch (_) {
+    /* keep the static version label */
+  }
+
+  const { github, history, theme } = await chrome.storage.local.get(['github', 'history', 'theme']);
   state.github = github || null;
+  applyTheme(theme === 'light' ? 'light' : 'dark');
 
   paintGithub();
   paintHistory(history);
   checkLeetcode();
+  backfillDifficulty();
+
+  const connected = Boolean(state.github && state.github.token);
+  showView(connected && state.github.repo ? 'dashboard' : 'setup');
 
   $('token').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') $('connect').click();
@@ -218,6 +371,7 @@ async function init() {
     await chrome.storage.local.remove('github');
     $('repo-select').innerHTML = '';
     paintGithub();
+    showView('setup');
     setMsg('Disconnected. Your token was removed from this browser.');
   });
 
@@ -248,11 +402,24 @@ async function init() {
     await chrome.storage.local.set({ github: state.github });
     paintGithub();
     setMsg(`Pushing to ${repo.full_name} (${repo.default_branch}).`);
+    showView('dashboard');
   });
 
   $('open-leetcode').addEventListener('click', () => {
     chrome.tabs.create({ url: 'https://leetcode.com/problemset/' });
   });
+
+  $('theme-toggle').addEventListener('click', async () => {
+    const next = document.documentElement.classList.contains('light') ? 'dark' : 'light';
+    applyTheme(next);
+    await chrome.storage.local.set({ theme: next });
+  });
+
+  $('nav-home').addEventListener('click', () => showView('dashboard'));
+  $('nav-settings').addEventListener('click', () => showView('settings'));
+  $('view-all').addEventListener('click', () => showView('history'));
+  $('manage-account').addEventListener('click', () => showView('settings'));
+  $('change-repo').addEventListener('click', () => showView('setup'));
 }
 
 init();

@@ -302,6 +302,7 @@ async function handlePush(payload) {
       ok: true,
       number: question.number,
       title: question.title,
+      difficulty: question.difficulty || '',
       lang: label,
       folder,
       url: (saved.content && saved.content.html_url) || github.repo.fullName
