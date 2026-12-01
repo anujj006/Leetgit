@@ -317,11 +317,44 @@
               <h2 class="card-title">Push history</h2>
               <p class="card-sub">Newest first</p>
             </div>
-            <span class="pill" id="history-count">0</span>
+            <span class="pill" id="history-count">0 commits</span>
           </div>
-          <ul id="history" class="history">
-            <li class="empty">Nothing pushed yet.</li>
-          </ul>
+
+          <div class="hist-controls">
+            <label class="search-field" for="history-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.3" />
+                <path d="M15.4 15.4l4.1 4.1" stroke-linecap="round" />
+              </svg>
+              <input
+                id="history-search"
+                class="input"
+                type="search"
+                placeholder="Filter by problem, #ID, or language"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
+            <div class="filters" role="tablist" aria-label="Filter by difficulty">
+              <button class="filter-pill" type="button" data-filter="all" role="tab" aria-selected="true">All</button>
+              <button class="filter-pill" type="button" data-filter="easy" role="tab" aria-selected="false">Easy</button>
+              <button class="filter-pill" type="button" data-filter="medium" role="tab" aria-selected="false">
+                Medium
+              </button>
+              <button class="filter-pill" type="button" data-filter="hard" role="tab" aria-selected="false">Hard</button>
+            </div>
+          </div>
+
+          <ul id="history" class="history"></ul>
+
+          <div class="hist-empty" id="history-empty" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.3" />
+              <path d="M15.4 15.4l4.1 4.1" stroke-linecap="round" />
+              <path d="M4.6 4.6l14.8 14.8" stroke-linecap="round" />
+            </svg>
+            <p>No matching commits found.</p>
+          </div>
         </section>
       </div>
     </main>

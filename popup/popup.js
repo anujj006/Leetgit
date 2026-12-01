@@ -1,6 +1,13 @@
 const $ = (id) => document.getElementById(id);
 
-const state = { github: null, repos: [], loadedRepos: false, history: [] };
+const state = {
+  github: null,
+  repos: [],
+  loadedRepos: false,
+  history: [],
+  historyQuery: '',
+  historyDifficulty: 'all'
+};
 
 const VIEWS = ['setup', 'dashboard', 'settings', 'history'];
 
@@ -158,7 +165,6 @@ function paintStats() {
     ? `${last.ok ? 'Last push' : 'Last attempt'} ${timeAgo(last.at || Date.now())}`
     : 'No pushes yet';
 
-  $('history-count').textContent = `${list.length}`;
   $('progress-sub').textContent = `${pushStreak()} day push streak`;
 }
 
@@ -261,10 +267,118 @@ function paintList(id, list, limit, emptyText) {
   for (const item of list.slice(0, limit)) ul.append(buildRow(item));
 }
 
+const CHECK_ICON =
+  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.7 7.7-5.4 5.4a1 1 0 0 1-1.4 0L7.3 12.5a1 1 0 0 1 1.4-1.4l1.9 1.9 4.7-4.7a1 1 0 0 1 1.4 1.4z"/></svg>';
+const WARN_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.2" stroke-linecap="round"/><circle cx="12" cy="16.3" r="1" fill="currentColor" stroke="none"/></svg>';
+
+// History rows follow the Stitch "Push History" screen: number + title, a
+// difficulty chip with language and age, and a status mark on the right.
+function buildHistoryRow(item) {
+  const li = document.createElement('li');
+  li.className = item.ok ? 'hist-item' : 'hist-item failed';
+
+  const main = document.createElement('div');
+  main.className = 'hist-main';
+
+  const line = document.createElement('div');
+  line.className = 'hist-line';
+  if (item.number) {
+    const number = document.createElement('span');
+    number.className = 'hist-number';
+    number.textContent = String(item.number).padStart(4, '0');
+    line.append(number);
+  }
+
+  const linked = item.ok && typeof item.url === 'string' && /^https?:\/\//.test(item.url);
+  const title = document.createElement(linked ? 'a' : 'span');
+  title.className = 'hist-title';
+  title.textContent = item.title || (item.ok ? 'Untitled' : 'Push failed');
+  if (linked) {
+    title.href = item.url;
+    title.target = '_blank';
+    title.rel = 'noreferrer';
+  }
+  line.append(title);
+  main.append(line);
+
+  const meta = document.createElement('div');
+  meta.className = 'hist-meta';
+  const level = String(item.difficulty || '').toLowerCase();
+  if (level === 'easy' || level === 'medium' || level === 'hard') {
+    const chip = document.createElement('span');
+    chip.className = `chip ${level}`;
+    chip.textContent = level.charAt(0).toUpperCase() + level.slice(1);
+    meta.append(chip);
+  }
+
+  const sub = document.createElement('span');
+  sub.className = item.ok ? 'hist-sub' : 'hist-sub failed';
+  sub.textContent = item.ok
+    ? [item.lang, timeAgo(item.at || Date.now())].filter(Boolean).join(' · ')
+    : `Push failed · ${timeAgo(item.at || Date.now())}`;
+  meta.append(sub);
+  main.append(meta);
+
+  if (!item.ok && item.message) {
+    const message = document.createElement('p');
+    message.className = 'hist-message';
+    message.textContent = item.message;
+    main.append(message);
+  }
+
+  const status = document.createElement('span');
+  status.className = item.ok ? 'hist-status ok' : 'hist-status failed';
+  status.title = item.ok ? 'Synced' : item.message || 'Push failed';
+  status.innerHTML = item.ok ? CHECK_ICON : WARN_ICON;
+
+  li.append(main, status);
+  return li;
+}
+
+function historyVisible() {
+  const query = state.historyQuery.trim().toLowerCase().replace(/^#/, '');
+  const difficulty = state.historyDifficulty;
+
+  return state.history.filter((item) => {
+    const level = String(item.difficulty || '').toLowerCase();
+    if (difficulty !== 'all' && level !== difficulty) return false;
+    if (!query) return true;
+
+    const number = String(item.number || '');
+    const haystack = [number, number.padStart(4, '0'), item.title || '', item.lang || '', item.folder || '', level]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(query);
+  });
+}
+
+function paintHistoryView() {
+  const list = historyVisible();
+  const ul = $('history');
+  ul.innerHTML = '';
+  for (const item of list.slice(0, 20)) ul.append(buildHistoryRow(item));
+
+  const filtering = Boolean(state.historyQuery.trim()) || state.historyDifficulty !== 'all';
+  const total = Number.isFinite(state.pushTotal) ? state.pushTotal : state.history.length;
+
+  const empty = $('history-empty');
+  empty.hidden = list.length > 0;
+  empty.querySelector('p').textContent = state.history.length
+    ? 'No matching commits found.'
+    : total > 0
+      ? 'No pushes recorded on this device yet.'
+      : 'Nothing pushed yet.';
+
+  $('history-count').textContent = filtering
+    ? `${list.length} of ${state.history.length}`
+    : `${total} commit${total === 1 ? '' : 's'}`;
+}
+
 function paintHistory(list) {
   state.history = Array.isArray(list) ? list : [];
-  paintList('history', state.history, 20, 'Nothing pushed yet.');
   paintList('dash-recent', state.history, 3, 'Nothing pushed yet.');
+  paintHistoryView();
   paintStats();
 }
 
@@ -497,6 +611,21 @@ async function init() {
   $('open-leetcode').addEventListener('click', () => {
     chrome.tabs.create({ url: 'https://leetcode.com/problemset/' });
   });
+
+  $('history-search').addEventListener('input', () => {
+    state.historyQuery = $('history-search').value;
+    paintHistoryView();
+  });
+
+  for (const pill of document.querySelectorAll('.filter-pill')) {
+    pill.addEventListener('click', () => {
+      state.historyDifficulty = pill.dataset.filter;
+      for (const other of document.querySelectorAll('.filter-pill')) {
+        other.setAttribute('aria-selected', String(other === pill));
+      }
+      paintHistoryView();
+    });
+  }
 
   $('theme-toggle').addEventListener('click', async () => {
     const next = document.documentElement.classList.contains('light') ? 'dark' : 'light';
