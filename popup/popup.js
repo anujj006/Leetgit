@@ -30,6 +30,7 @@ function showView(name) {
   $('nav-home').classList.toggle('is-active', view === 'dashboard');
   $('nav-settings').classList.toggle('is-active', view === 'settings');
   document.body.dataset.view = view;
+  if (view === 'settings') paintSettings();
   window.scrollTo(0, 0);
 }
 
@@ -68,6 +69,59 @@ function timeAgo(at) {
   return `${Math.round(seconds / 86400)}d ago`;
 }
 
+// Settings follows the Stitch "Repository & Branch" screen: one card holding the
+// account handle, the target repository and its branch, then the Save and
+// Disconnect actions that sit outside the card.
+function paintSettings() {
+  const connected = Boolean(state.github && state.github.token);
+  const repo = connected && state.github.repo ? state.github.repo : null;
+
+  $('settings-user').textContent = connected ? `@${state.github.user || 'github'}` : '@—';
+
+  const select = $('settings-repo-select');
+  const list = state.repos.length
+    ? state.repos.map((item) => ({ fullName: item.full_name, branch: item.default_branch }))
+    : repo
+      ? [{ fullName: repo.fullName, branch: repo.branch }]
+      : [];
+  const saved = repo ? repo.fullName : '';
+  const previous = select.value;
+
+  select.innerHTML = '';
+  select.disabled = !connected || !list.length;
+  if (!list.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = connected ? 'Loading repositories…' : 'Not connected';
+    select.append(option);
+  }
+
+  for (const item of list) {
+    const option = document.createElement('option');
+    option.value = item.fullName;
+    option.textContent = item.fullName;
+    select.append(option);
+  }
+
+  // Keep whatever the user picked in the list; otherwise fall back to the saved
+  // repo, then to the first writable one.
+  const pickable = (name) => list.some((item) => item.fullName === name);
+  if (pickable(previous)) select.value = previous;
+  else if (pickable(saved)) select.value = saved;
+  else if (list.length) select.value = list[0].fullName;
+
+  // The branch belongs to the repository on screen, not to the previously saved
+  // one: a different repo shows its own default until it is saved.
+  const shown = list.find((item) => item.fullName === select.value);
+  const branch = $('settings-branch');
+  if (document.activeElement !== branch) {
+    branch.value = shown ? (shown.fullName === saved ? repo.branch : shown.branch) : '';
+  }
+  branch.placeholder = shown ? shown.branch : 'main';
+  branch.disabled = !connected;
+  $('disconnect').disabled = !connected;
+}
+
 function paintGithub() {
   const connected = Boolean(state.github && state.github.token);
   const repo = connected && state.github.repo ? state.github.repo : null;
@@ -91,18 +145,9 @@ function paintGithub() {
 
   if (connected) $('gh-user').textContent = `@${state.github.user || 'github'}`;
 
-  const full = repo ? repo.fullName : 'No repository yet';
-  const branch = repo ? repo.branch : '—';
-  $('dash-repo').textContent = full;
-  $('dash-branch').textContent = branch;
-  $('settings-repo').textContent = full;
-  $('settings-branch').textContent = branch;
-  $('settings-user').textContent = connected ? `@${state.github.user || 'github'}` : 'Not connected';
-  $('settings-note').textContent = connected
-    ? 'Personal access token stored in this browser.'
-    : 'No token saved yet.';
-  $('disconnect').disabled = !connected;
-  $('change-repo').hidden = !connected;
+  $('dash-repo').textContent = repo ? repo.fullName : 'No repository yet';
+  $('dash-branch').textContent = repo ? repo.branch : '—';
+  paintSettings();
 
   if (connected && !state.loadedRepos) loadRepos();
   paintStats();
@@ -209,6 +254,7 @@ async function loadRepos() {
     const repos = await response.json();
     state.repos = repos.filter((repo) => !repo.permissions || repo.permissions.push);
     paintRepos();
+    paintSettings();
     setMsg(state.repos.length ? '' : 'This token cannot write to any repository yet.');
   } catch (error) {
     state.loadedRepos = false;
@@ -491,9 +537,7 @@ async function init() {
   }
 
   try {
-    const label = `v${chrome.runtime.getManifest().version}`;
-    $('version-pill').textContent = label;
-    $('footer-version').textContent = label;
+    $('footer-version').textContent = `v${chrome.runtime.getManifest().version}`;
   } catch (_) {
     /* keep the static version label */
   }
@@ -639,7 +683,39 @@ async function init() {
   $('nav-settings').addEventListener('click', () => showView('settings'));
   $('view-all').addEventListener('click', () => showView('history'));
   $('manage-account').addEventListener('click', () => showView('settings'));
-  $('change-repo').addEventListener('click', () => showView('setup'));
+  $('settings-back').addEventListener('click', () => showView('dashboard'));
+  $('settings-repo-select').addEventListener('change', paintSettings);
+
+  $('save-settings').addEventListener('click', async () => {
+    if (!state.github || !state.github.token) return;
+
+    const full = $('settings-repo-select').value;
+    const picked = state.repos.find((item) => item.full_name === full);
+    const base = picked
+      ? {
+          fullName: picked.full_name,
+          owner: picked.owner.login,
+          name: picked.name,
+          branch: picked.default_branch
+        }
+      : state.github.repo;
+    if (!base) {
+      setMsg('Pick a repository first.', true);
+      return;
+    }
+
+    const branch = $('settings-branch').value.trim() || base.branch;
+    state.github = { ...state.github, repo: { ...base, branch } };
+    await chrome.storage.local.set({ github: state.github });
+    paintGithub();
+
+    const pill = $('save-pill');
+    pill.hidden = false;
+    setTimeout(() => {
+      pill.hidden = true;
+    }, 1800);
+    setMsg(`Pushing to ${base.fullName} (${branch}).`);
+  });
 }
 
 init();
