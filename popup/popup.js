@@ -325,6 +325,37 @@ async function backfillDifficulty() {
   paintHistory(repaired);
 }
 
+const PROBLEM_FOLDER = /^\d+-[a-z0-9-]+$/i;
+
+// `pushTotal` only starts counting when this install first sees a push, while
+// the repo already holds one folder per problem ever committed. Those folders
+// are therefore a lower bound on the lifetime total: raise the counter to them,
+// never lower it.
+async function backfillLifetime() {
+  const github = state.github;
+  if (!github || !github.token || !github.repo) return;
+
+  try {
+    const repo = github.repo;
+    const url = `https://api.github.com/repos/${repo.fullName}/contents/?ref=${encodeURIComponent(repo.branch)}`;
+    const response = await fetch(url, { headers: ghHeaders(github.token) });
+    if (!response.ok) return;
+
+    const entries = await response.json();
+    if (!Array.isArray(entries)) return;
+
+    const folders = entries.filter((entry) => entry && PROBLEM_FOLDER.test(String(entry.name || ''))).length;
+    const known = Number.isFinite(state.pushTotal) ? state.pushTotal : 0;
+    if (folders <= known) return;
+
+    state.pushTotal = folders;
+    await chrome.storage.local.set({ pushTotal: folders });
+    paintStats();
+  } catch (_) {
+    /* offline or rate limited: the stored counter still stands */
+  }
+}
+
 async function checkLeetcode() {
   const pill = $('lc-pill');
   try {
@@ -383,6 +414,7 @@ async function init() {
   paintHistory(history);
   checkLeetcode();
   backfillDifficulty();
+  backfillLifetime();
 
   const connected = Boolean(state.github && state.github.token);
   showView(connected && state.github.repo ? 'dashboard' : 'setup');
