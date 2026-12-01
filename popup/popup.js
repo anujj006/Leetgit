@@ -76,7 +76,7 @@ function paintSettings() {
   const connected = Boolean(state.github && state.github.token);
   const repo = connected && state.github.repo ? state.github.repo : null;
 
-  $('settings-user').textContent = connected ? `@${state.github.user || 'github'}` : '@—';
+  $('settings-user').textContent = connected ? `@${state.github.user || 'github'}` : '@unknown';
 
   const select = $('settings-repo-select');
   const list = state.repos.length
@@ -139,14 +139,14 @@ function paintGithub() {
   pill.classList.toggle('good', Boolean(repo));
   pill.classList.toggle('quiet', connected && !repo);
 
-  const target = $('target-pill');
-  target.textContent = repo ? repo.name : 'No repo';
-  target.classList.toggle('quiet', !repo);
+  const open = $('repo-open');
+  open.hidden = !repo;
+  if (repo) open.href = `https://github.com/${repo.fullName}`;
 
   if (connected) $('gh-user').textContent = `@${state.github.user || 'github'}`;
 
   $('dash-repo').textContent = repo ? repo.fullName : 'No repository yet';
-  $('dash-branch').textContent = repo ? repo.branch : '—';
+  $('dash-branch').textContent = repo ? repo.branch : 'none';
   paintSettings();
 
   if (connected && !state.loadedRepos) loadRepos();
@@ -262,55 +262,22 @@ async function loadRepos() {
   }
 }
 
-function buildRow(item) {
-  const li = document.createElement('li');
-  const top = document.createElement('div');
-  top.className = 'top';
-
-  const name = document.createElement('div');
-  name.className = item.ok ? 'name' : 'name bad';
-  const label = item.number ? `${item.number}. ${item.title || ''}` : item.title || 'Push failed';
-
-  if (item.ok && typeof item.url === 'string' && /^https?:\/\//.test(item.url)) {
-    const link = document.createElement('a');
-    link.href = item.url;
-    link.target = '_blank';
-    link.rel = 'noreferrer';
-    link.textContent = label;
-    name.append(link);
-  } else {
-    name.textContent = label;
-  }
-
-  const meta = document.createElement('div');
-  meta.className = 'meta';
-  meta.textContent = timeAgo(item.at || Date.now());
-
-  top.append(name, meta);
-
-  const sub = document.createElement('div');
-  sub.className = item.ok ? 'hint' : 'hint bad';
-  sub.textContent = item.ok
-    ? [item.folder, item.lang].filter(Boolean).join(' · ')
-    : item.message || 'Push failed';
-
-  li.append(top, sub);
-  return li;
-}
-
-function paintList(id, list, limit, emptyText) {
-  const ul = $(id);
+// The dashboard list is the Stitch "Recent pushes" card: the same row as the
+// history view (number, title, chip, language · age, status mark) with hairline
+// dividers instead of boxes.
+function paintDash() {
+  const ul = $('dash-recent');
   ul.innerHTML = '';
 
-  if (!Array.isArray(list) || !list.length) {
+  if (!state.history.length) {
     const li = document.createElement('li');
-    li.className = 'empty';
-    li.textContent = emptyText;
+    li.className = 'dash-empty';
+    li.textContent = 'Nothing pushed yet.';
     ul.append(li);
     return;
   }
 
-  for (const item of list.slice(0, limit)) ul.append(buildRow(item));
+  for (const item of state.history.slice(0, 3)) ul.append(buildHistoryRow(item));
 }
 
 const CHECK_ICON =
@@ -423,7 +390,7 @@ function paintHistoryView() {
 
 function paintHistory(list) {
   state.history = Array.isArray(list) ? list : [];
-  paintList('dash-recent', state.history, 3, 'Nothing pushed yet.');
+  paintDash();
   paintHistoryView();
   paintStats();
 }
@@ -452,7 +419,7 @@ async function fetchDifficulty(item) {
 
 // Pushes recorded before difficulty was stored can recover it from the
 // README.md that background.js wrote into the same problem folder. Each entry
-// is attempted once — remembered in `difficultyTried` so a README that 404s is
+// is attempted once, remembered in `difficultyTried` so a README that 404s is
 // not requested again on every popup open.
 function historyKey(item) {
   return `${item.at || 0}|${item.folder || ''}`;

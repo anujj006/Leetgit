@@ -104,7 +104,7 @@
 
           <div class="body">
             <p class="hint">
-              LeetGit asks for <code>Contents: Read and write</code> on one repo — a fine-grained token, or a classic
+              LeetGit asks for <code>Contents: Read and write</code> on one repo: a fine-grained token, or a classic
               token with the <code>repo</code> scope. It is only used to create commits when LeetCode marks a run
               Accepted.
             </p>
@@ -175,9 +175,25 @@
             <div class="repo-text">
               <p class="mono" id="dash-repo">No repository yet</p>
               <p class="card-sub">
-                Branch <span class="mono" id="dash-branch">—</span> · <span id="dash-last">No pushes yet</span>
+                Branch <span class="mono" id="dash-branch">none</span> · <span id="dash-last">No pushes yet</span>
               </p>
             </div>
+            <a
+              class="icon-btn repo-open"
+              id="repo-open"
+              href="https://github.com"
+              target="_blank"
+              rel="noreferrer"
+              title="Open repository on GitHub"
+              aria-label="Open repository on GitHub"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M13.5 5.5H18v4.5" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M18 5.5 11 12.5" stroke-linecap="round" />
+                <path d="M17 14.2v4.1a1.7 1.7 0 0 1-1.7 1.7H6.2a1.7 1.7 0 0 1-1.7-1.7V7.8a1.7 1.7 0 0 1 1.7-1.7h4.1" stroke-linecap="round" />
+              </svg>
+            </a>
           </div>
           <div class="switch-row">
             <span class="label">Auto-push on Accepted</span>
@@ -219,13 +235,13 @@
         <section class="card">
           <div class="card-head">
             <h2 class="card-title">Recent pushes</h2>
-            <span class="pill quiet" id="target-pill">No repo</span>
+            <span class="card-label" id="dash-latest">Latest 3</span>
           </div>
-          <ul id="dash-recent" class="history">
-            <li class="empty">Nothing pushed yet.</li>
+          <ul id="dash-recent" class="dash-list">
+            <li class="dash-empty">Nothing pushed yet.</li>
           </ul>
           <div class="actions">
-            <button id="view-all" class="btn ghost" type="button">View all pushes</button>
+            <button id="view-all" class="btn outlined block" type="button">View Push History</button>
           </div>
         </section>
 
@@ -263,7 +279,7 @@
         <section class="card">
           <div class="card-head">
             <h2 class="card-title">Repository &amp; Branch</h2>
-            <span class="mono" id="settings-user">@—</span>
+            <span class="mono" id="settings-user">@unknown</span>
           </div>
           <div class="body">
             <label class="label" for="settings-repo-select">Target repository</label>

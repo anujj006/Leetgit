@@ -1,7 +1,7 @@
-/* LeetGit popup — built from the "LeetGit Extension Panel UI" Stitch design system:
+/* LeetGit popup, built from the "LeetGit Extension Panel UI" Stitch design system:
    dark navy surfaces, hairline outlines, 6/8/12px radii, Alatsi + Instrument Sans + Spline Sans Mono. */
 
-/* dark (default) — dark-surface / dark-surface-container-* from the Stitch design system */
+/* dark (default): dark-surface / dark-surface-container-* from the Stitch design system */
 :root {
   color-scheme: dark;
 
@@ -46,7 +46,7 @@
   --r-md: 12px;
 }
 
-/* light — light-surface / light-surface-container-* from the same design system */
+/* light: light-surface / light-surface-container-* from the same design system */
 html.light {
   color-scheme: light;
 
@@ -1112,4 +1112,64 @@ a.hist-title:hover {
 .btn.danger:hover:not(:disabled) {
   border-color: var(--error);
   background: color-mix(in srgb, var(--error) 14%, transparent);
+}
+
+/* dashboard recent pushes ------------------------------------------------ */
+.repo-open {
+  margin-left: auto;
+}
+
+.card-label {
+  flex: none;
+  color: var(--on-variant);
+  font: 600 11px/14px var(--font-body);
+  letter-spacing: 0.2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-list li.hist-item {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.dash-list li.hist-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.dash-list li.hist-item:last-child {
+  padding-bottom: 0;
+}
+
+.dash-list .dash-empty {
+  padding: 4px 0;
+  color: var(--outline);
+  font: 400 12px/17px var(--font-body);
+}
+
+.dash-list + .actions .btn {
+  padding: 8px 16px;
+}
+
+.btn.outlined {
+  border-color: var(--line);
+  background: var(--surface-lowest);
+  color: var(--text);
+}
+
+.btn.outlined:hover:not(:disabled) {
+  background: var(--surface-low);
 }
