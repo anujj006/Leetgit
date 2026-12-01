@@ -250,16 +250,20 @@ async function record(entry) {
   list.unshift(entry);
   await chrome.storage.local.set({ history: list.slice(0, 20) });
 
-  // history only keeps 20 entries, so every successful push also marks its
-  // local day in `pushDays`; the popup reads the all-time streak from there.
+  // history only keeps 20 entries, so the all-time totals live here: `pushDays`
+  // marks the local day of every successful push (for the streak) and
+  // `pushTotal` counts them.
   if (!entry.ok) return;
-  const { pushDays } = await chrome.storage.local.get('pushDays');
+  const { pushDays, pushTotal } = await chrome.storage.local.get(['pushDays', 'pushTotal']);
   const days = Array.isArray(pushDays) ? pushDays.slice() : [];
   const key = localDayKey(entry.at || Date.now());
-  if (days.includes(key)) return;
-  days.push(key);
-  days.sort();
-  await chrome.storage.local.set({ pushDays: days });
+  const patch = { pushTotal: (Number.isFinite(pushTotal) ? pushTotal : 0) + 1 };
+  if (!days.includes(key)) {
+    days.push(key);
+    days.sort();
+    patch.pushDays = days;
+  }
+  await chrome.storage.local.set(patch);
 }
 
 // A submission may arrive twice (network hook and the poller); keep the second

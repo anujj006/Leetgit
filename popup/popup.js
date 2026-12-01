@@ -143,7 +143,7 @@ function paintStats() {
   const medium = count('medium');
   const hard = count('hard');
 
-  $('stat-pushed').textContent = ok.length;
+  $('stat-pushed').textContent = Number.isFinite(state.pushTotal) ? state.pushTotal : ok.length;
   $('stat-easy').textContent = easy;
   $('stat-medium').textContent = medium;
   $('stat-hard').textContent = hard;
@@ -351,28 +351,31 @@ async function init() {
     /* keep the static version label */
   }
 
-  const { github, history, theme, pushDays } = await chrome.storage.local.get([
+  const { github, history, theme, pushDays, pushTotal } = await chrome.storage.local.get([
     'github',
     'history',
     'theme',
-    'pushDays'
+    'pushDays',
+    'pushTotal'
   ]);
   state.github = github || null;
+  const recorded = Array.isArray(history) ? history.filter((item) => item.ok) : [];
 
-  // Installs from before the day log have no `pushDays` yet: seed it from the
-  // recorded history so the streak starts from real pushes, then background.js
-  // keeps appending every new one.
+  // Installs from before the day log have no `pushDays`/`pushTotal` yet: seed
+  // both from the recorded history so they start from real pushes, then
+  // background.js keeps counting every new one.
   if (!Array.isArray(pushDays) || !pushDays.length) {
-    state.pushDays = [
-      ...new Set(
-        (Array.isArray(history) ? history : [])
-          .filter((item) => item.ok && item.at)
-          .map((item) => localDayKey(item.at))
-      )
-    ];
+    state.pushDays = [...new Set(recorded.filter((item) => item.at).map((item) => localDayKey(item.at)))];
     if (state.pushDays.length) await chrome.storage.local.set({ pushDays: state.pushDays });
   } else {
     state.pushDays = pushDays;
+  }
+
+  if (Number.isFinite(pushTotal)) {
+    state.pushTotal = pushTotal;
+  } else {
+    state.pushTotal = recorded.length;
+    if (state.pushTotal) await chrome.storage.local.set({ pushTotal: state.pushTotal });
   }
   applyTheme(theme === 'light' ? 'light' : 'dark');
 
