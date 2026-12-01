@@ -1,6 +1,6 @@
 // Runs in the extension's isolated world on leetcode.com. It learns that a
-// submission was accepted — from hook.js (network sniffing) or by asking
-// LeetCode for recently accepted submissions, whichever happens first — then
+// submission was accepted, from hook.js (network sniffing) or by asking
+// LeetCode for recently accepted submissions, whichever happens first, then
 // reads the code with the user's own session and hands it to background.js.
 (() => {
   if (window.__leetgitBridge) return;
