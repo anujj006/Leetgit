@@ -491,7 +491,9 @@ async function init() {
   }
 
   try {
-    $('version-pill').textContent = `v${chrome.runtime.getManifest().version}`;
+    const label = `v${chrome.runtime.getManifest().version}`;
+    $('version-pill').textContent = label;
+    $('footer-version').textContent = label;
   } catch (_) {
     /* keep the static version label */
   }
