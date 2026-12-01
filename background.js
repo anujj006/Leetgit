@@ -239,11 +239,27 @@ function shorten(text, limit) {
   return value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
 }
 
+function localDayKey(ts) {
+  const date = new Date(ts);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 async function record(entry) {
   const { history } = await chrome.storage.local.get('history');
   const list = Array.isArray(history) ? history : [];
   list.unshift(entry);
   await chrome.storage.local.set({ history: list.slice(0, 20) });
+
+  // history only keeps 20 entries, so every successful push also marks its
+  // local day in `pushDays`; the popup reads the all-time streak from there.
+  if (!entry.ok) return;
+  const { pushDays } = await chrome.storage.local.get('pushDays');
+  const days = Array.isArray(pushDays) ? pushDays.slice() : [];
+  const key = localDayKey(entry.at || Date.now());
+  if (days.includes(key)) return;
+  days.push(key);
+  days.sort();
+  await chrome.storage.local.set({ pushDays: days });
 }
 
 // A submission may arrive twice (network hook and the poller); keep the second

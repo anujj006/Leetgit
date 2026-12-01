@@ -101,6 +101,38 @@ function paintGithub() {
   paintStats();
 }
 
+const DAY_MS = 86400000;
+
+function localDayKey(ts) {
+  const date = new Date(ts);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function dayStart(key) {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day).getTime();
+}
+
+// background.js marks every successful push's local day in `pushDays`, so this
+// covers every push ever made instead of the 20 entries history keeps. A day
+// counts as the run continuing from today, or from yesterday before a push
+// today, so a streak does not break at midnight.
+function pushStreak() {
+  const days = new Set(
+    (Array.isArray(state.pushDays) ? state.pushDays : []).filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key))
+  );
+  const today = localDayKey(Date.now());
+  const yesterday = localDayKey(dayStart(today) - DAY_MS);
+  let cursor = days.has(today) ? today : days.has(yesterday) ? yesterday : null;
+
+  let count = 0;
+  while (cursor && days.has(cursor)) {
+    count += 1;
+    cursor = localDayKey(dayStart(cursor) - DAY_MS);
+  }
+  return count;
+}
+
 function paintStats() {
   const list = Array.isArray(state.history) ? state.history : [];
   const ok = list.filter((item) => item.ok);
@@ -127,6 +159,7 @@ function paintStats() {
     : 'No pushes yet';
 
   $('history-count').textContent = `${list.length}`;
+  $('progress-sub').textContent = `${pushStreak()} day push streak`;
 }
 
 function paintRepos() {
@@ -318,8 +351,29 @@ async function init() {
     /* keep the static version label */
   }
 
-  const { github, history, theme } = await chrome.storage.local.get(['github', 'history', 'theme']);
+  const { github, history, theme, pushDays } = await chrome.storage.local.get([
+    'github',
+    'history',
+    'theme',
+    'pushDays'
+  ]);
   state.github = github || null;
+
+  // Installs from before the day log have no `pushDays` yet: seed it from the
+  // recorded history so the streak starts from real pushes, then background.js
+  // keeps appending every new one.
+  if (!Array.isArray(pushDays) || !pushDays.length) {
+    state.pushDays = [
+      ...new Set(
+        (Array.isArray(history) ? history : [])
+          .filter((item) => item.ok && item.at)
+          .map((item) => localDayKey(item.at))
+      )
+    ];
+    if (state.pushDays.length) await chrome.storage.local.set({ pushDays: state.pushDays });
+  } else {
+    state.pushDays = pushDays;
+  }
   applyTheme(theme === 'light' ? 'light' : 'dark');
 
   paintGithub();
