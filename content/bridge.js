@@ -9,10 +9,15 @@
   const ACCEPTED = 10;
   const RECENT_WINDOW = 15 * 60; // only submissions this recent get auto-pushed
   const POLL_MS = 3000;
-  const BURST_MS = 900; // cadence right after the Submit button is clicked
+  const BURST_MS = 2000; // cadence right after the Submit button is clicked
+  const JUDGE_WAIT_MS = 90 * 1000; // a slow judge must not cost the submission
+  const TRIES = 3; // full reads before a submission is reported as lost
+  const RETRY_AFTER_MS = 8000; // pause before the poller picks a failed id up
 
-  const resolved = new Set(); // ids already handed to background.js
-  const stale = new Set(); // ids too old to push, checked once
+  const resolved = new Set(); // ids that are done with, pushed or not accepted
+  const stale = new Set(); // ids given up on, never read again
+  const tries = new Map(); // id -> reads that failed so far
+  const cooling = new Map(); // id -> earliest time for the next read
   const slugCache = new Map();
   let username = null;
   let detailsTier = 0;
@@ -91,12 +96,16 @@
     });
 
     if (!response.ok) {
-      throw new Error(`LeetCode answered ${response.status}. Sign in at leetcode.com and try again.`);
+      const error = new Error(`LeetCode answered ${response.status}.`);
+      error.status = response.status;
+      throw error;
     }
 
     const json = await response.json();
     if (Array.isArray(json.errors) && json.errors.length) {
-      throw new Error(json.errors[0].message || 'LeetCode rejected the request.');
+      const error = new Error(json.errors[0].message || 'LeetCode rejected the request.');
+      error.graphql = true;
+      throw error;
     }
     return json.data || {};
   }
@@ -109,18 +118,36 @@
     }
   }
 
-  // Returns { details } while the judge runs, or { error } when it never works.
+  // Only a session LeetCode will not answer for is worth reporting right away.
+  function fatalError(error) {
+    if (error.status === 401 || error.status === 403) return true;
+    return /sign in|not signed in/i.test(error.message);
+  }
+
+  // A field LeetCode no longer knows about needs a narrower query; a rate limit,
+  // a 5xx or a dropped connection only needs another go at the same query.
+  function schemaError(error) {
+    if (/too many|rate limit/i.test(error.message)) return false;
+    if (error.graphql) return true;
+    return error.status === 400 || error.status === 422;
+  }
+
+  // Returns { details } while the judge runs, { transient } when the same query
+  // should be tried again, or { fatal } when LeetCode refuses the session.
   async function fetchDetails(submissionId) {
     while (detailsTier < DETAILS_QUERIES.length) {
       try {
         const data = await gql(DETAILS_QUERIES[detailsTier], { submissionId: Number(submissionId) });
         return { details: data.submissionDetails || null };
       } catch (error) {
-        if (/answered (401|403|429)|Sign in/i.test(error.message)) throw error;
+        if (fatalError(error)) {
+          return { fatal: 'LeetCode is not answering this session. Sign in at leetcode.com and reload the page.' };
+        }
+        if (!schemaError(error)) return { transient: error.message };
         detailsTier += 1; // unknown field or shape: try a narrower query
       }
     }
-    return { error: 'LeetCode changed its submission API. Update the extension.' };
+    return { fatal: 'LeetCode changed its submission API. Update the extension.' };
   }
 
   async function questionFor(slug) {
@@ -135,56 +162,90 @@
     }
   }
 
+  // 10 is Accepted. Anything at or above it is a real verdict; below it (or
+  // missing) the judge is still working on the submission.
+  function verdictOf(details) {
+    if (!details || details.statusCode == null) return NaN;
+    return Number(details.statusCode);
+  }
+
+  // A read that fell over hands the id back and lines up another read instead of
+  // swallowing it, so the first submission of a session is not lost. Only a few
+  // full tries, or an answer LeetCode refuses outright, end it.
+  function fail(id, reason, fatal, hint) {
+    resolved.delete(id);
+    const count = (tries.get(id) || 0) + 1;
+    tries.set(id, count);
+    if (fatal || count >= TRIES) {
+      tries.delete(id);
+      cooling.delete(id);
+      stale.add(id);
+      send({ type: 'leetgit:error', reason });
+      return;
+    }
+    // Retried from here rather than left to the poller, which only sees ids that
+    // already made it into LeetCode's accepted list.
+    const wait = RETRY_AFTER_MS * count;
+    cooling.set(id, Date.now() + wait);
+    setTimeout(() => {
+      cooling.delete(id);
+      resolve(id, hint);
+    }, wait + 50);
+  }
+
   async function resolve(submissionId, slugHint) {
     const id = String(submissionId);
     if (!id || resolved.has(id) || stale.has(id)) return;
+    if ((cooling.get(id) || 0) > Date.now()) return;
     resolved.add(id);
 
     const slug = slugHint || (location.pathname.match(/\/problems\/([^/]+)/) || [])[1] || '';
 
-    // The judge needs a moment after the code is submitted.
+    // The judge needs a moment after the code is submitted, and the code itself
+    // shows up a moment after the verdict.
+    const deadline = Date.now() + JUDGE_WAIT_MS;
+    let delay = 700;
     let details = null;
-    for (let attempt = 0; attempt < 40; attempt += 1) {
+
+    while (Date.now() < deadline) {
       let result;
       try {
         result = await fetchDetails(id);
       } catch (error) {
-        send({ type: 'leetgit:error', reason: error.message });
-        return;
+        result = { transient: error.message };
       }
-      if (result.error) {
-        send({ type: 'leetgit:error', reason: result.error });
-        return;
-      }
+
+      if (result.fatal) return fail(id, result.fatal, true, slug);
+      if (result.transient) return fail(id, result.transient, false, slug);
+
       details = result.details;
-      if (details && details.statusCode != null) break;
-      await sleep(600);
+      const verdict = verdictOf(details);
+      if (Number.isFinite(verdict) && verdict >= ACCEPTED && (verdict !== ACCEPTED || details.code)) break;
+      await sleep(delay);
+      delay = Math.min(2500, Math.round(delay * 1.4));
     }
 
-    if (!details || details.statusCode == null) {
-      send({ type: 'leetgit:error', reason: 'Timed out waiting for the LeetCode judge.' });
-      return;
+    const verdict = verdictOf(details);
+    if (!Number.isFinite(verdict) || verdict < ACCEPTED) {
+      return fail(id, 'Timed out waiting for the LeetCode judge.', false, slug);
     }
 
     // Only accepted solutions are pushed.
-    if (details.statusCode !== ACCEPTED) return;
+    if (verdict !== ACCEPTED) return;
 
-    if (!slug) {
-      send({ type: 'leetgit:error', reason: 'Could not tell which problem this was (open the problem page first).' });
-      return;
-    }
+    if (!details.code) return fail(id, 'LeetCode did not return the code for this submission.', false, slug);
+    if (!slug) return fail(id, 'Could not tell which problem this was (open the problem page first).', true);
 
     const question = await questionFor(slug);
-    if (!question) {
-      send({ type: 'leetgit:error', reason: `Could not load problem details for "${slug}".` });
-      return;
-    }
+    if (!question) return fail(id, `Could not load problem details for "${slug}".`, false, slug);
 
+    tries.delete(id);
+    cooling.delete(id);
     send({
       type: 'leetgit:push',
       payload: {
         submissionId: id,
-        code: details.code || '',
+        code: details.code,
         lang: (details.lang && details.lang.name) || '',
         langName: (details.lang && details.lang.verboseName) || '',
         runtime: details.runtimeDisplay || '',
@@ -241,6 +302,7 @@
     for (const item of list) {
       const id = String((item && item.id) || '');
       if (!id || resolved.has(id) || stale.has(id)) continue;
+      if ((cooling.get(id) || 0) > Date.now()) continue;
       if (pushed.includes(id)) {
         resolved.add(id);
         continue;
