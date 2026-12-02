@@ -81,7 +81,9 @@ async function putFile(token, repo, path, content, message, branch) {
     const body = await existing.json();
     if (!Array.isArray(body)) sha = body.sha;
   } else if (existing.status !== 404) {
-    throw new Error(await ghError(existing));
+    const error = new Error(await ghError(existing));
+    error.status = existing.status;
+    throw error;
   }
 
   const payload = { message, content: toBase64(content) };
@@ -94,8 +96,23 @@ async function putFile(token, repo, path, content, message, branch) {
     body: JSON.stringify(payload)
   });
 
-  if (!response.ok) throw new Error(await ghError(response));
+  if (!response.ok) {
+    const error = new Error(await ghError(response));
+    error.status = response.status;
+    throw error;
+  }
   return response.json();
+}
+
+// The solution and its README are written at the same time, so one of them can
+// arrive after the branch has already moved. That write only needs another go.
+async function putFileAgain(token, repo, path, content, message, branch) {
+  try {
+    return await putFile(token, repo, path, content, message, branch);
+  } catch (error) {
+    if (error.status !== 409 && error.status !== 422) throw error;
+    return putFile(token, repo, path, content, message, branch);
+  }
 }
 
 function filePlan(payload) {
@@ -299,7 +316,20 @@ async function handlePush(payload) {
     const file = plan.file;
     const branch = github.repo.branch || undefined;
 
-    const saved = await putFile(
+    // The README goes out alongside the solution rather than after it, and
+    // nothing waits on it before the badge and the history are written.
+    const readme = putFileAgain(
+      github.token,
+      github.repo.fullName,
+      `${folder}/README.md`,
+      readmeFor(payload),
+      `Add ${folder} details`,
+      branch
+    ).catch(() => {
+      /* the solution is what matters */
+    });
+
+    const saved = await putFileAgain(
       github.token,
       github.repo.fullName,
       file,
@@ -307,12 +337,6 @@ async function handlePush(payload) {
       `Add ${folder} (${label})`,
       branch
     );
-
-    try {
-      await putFile(github.token, github.repo.fullName, `${folder}/README.md`, readmeFor(payload), `Add ${folder} details`, branch);
-    } catch (_) {
-      /* the solution is what matters */
-    }
 
     if (id) pushed.push(id);
     await chrome.storage.local.set({ pushed: pushed.slice(-100) });
@@ -329,6 +353,8 @@ async function handlePush(payload) {
     });
 
     await setBadge('OK');
+    // Already in flight; waiting here only keeps the worker alive until it lands.
+    await readme;
     return { ok: true, folder };
   } catch (error) {
     // Every failure is recorded, including setup problems, so the popup always
