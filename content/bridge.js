@@ -7,8 +7,12 @@
   window.__leetgitBridge = true;
 
   const ACCEPTED = 10;
-  const RECENT_WINDOW = 15 * 60; // only submissions this recent get auto-pushed
+  // Wide enough that a run accepted before you switched away is still committed
+  // when you come back: 15 minutes used to drop those silently.
+  const RECENT_WINDOW = 2 * 60 * 60;
   const POLL_MS = 3000;
+  const POLL_HIDDEN_MS = 15000; // a background tab still pushes, just less often
+  const RATE_LIMIT_MS = 60 * 1000; // pause after LeetCode says it is throttling
   const BURST_MS = 2000; // cadence right after the Submit button is clicked
   const JUDGE_WAIT_MS = 90 * 1000; // a slow judge must not cost the submission
   const TRIES = 3; // full reads before a submission is reported as lost
@@ -21,6 +25,9 @@
   const slugCache = new Map();
   let username = null;
   let detailsTier = 0;
+  // Set when LeetCode answers 429. Without it the poller keeps asking and every
+  // accepted run that lands during the lockout is lost.
+  let rateLimitedUntil = 0;
 
   // Widest first. If LeetCode ever renames a field we fall back to a narrower
   // query instead of losing the submission entirely.
@@ -95,6 +102,13 @@
       body: JSON.stringify({ query, variables })
     });
 
+    if (response.status === 429) {
+      rateLimitedUntil = Date.now() + RATE_LIMIT_MS;
+      const error = new Error('LeetCode is throttling requests (429).');
+      error.status = 429;
+      throw error;
+    }
+
     if (!response.ok) {
       const error = new Error(`LeetCode answered ${response.status}.`);
       error.status = response.status;
@@ -136,6 +150,9 @@
   // should be tried again, or { fatal } when LeetCode refuses the session.
   async function fetchDetails(submissionId) {
     while (detailsTier < DETAILS_QUERIES.length) {
+      // A throttled session is worth waiting out: retrying in 8 seconds only
+      // burns a try against a limit that lasts a minute.
+      if (rateLimitedUntil > Date.now()) await sleep(Math.min(10000, rateLimitedUntil - Date.now()));
       try {
         const data = await gql(DETAILS_QUERIES[detailsTier], { submissionId: Number(submissionId) });
         return { details: data.submissionDetails || null };
@@ -277,6 +294,7 @@
   // not depend on the shape of the judge requests, so a submission still gets
   // pushed even if hook.js recognises nothing.
   async function pollRecent() {
+    if (rateLimitedUntil > Date.now()) return;
     const user = await signedInUser();
     if (!user) return;
 
@@ -318,8 +336,12 @@
 
   function startPolling() {
     const tick = () => {
-      const run = document.visibilityState === 'hidden' ? Promise.resolve() : pollRecent();
-      run.catch(() => {}).then(() => setTimeout(tick, POLL_MS));
+      // Hidden tabs are where most accepted runs were being lost: the judge
+      // finishes while you are looking at another tab, so keep asking anyway.
+      const wait = document.visibilityState === 'hidden' ? POLL_HIDDEN_MS : POLL_MS;
+      pollRecent()
+        .catch(() => {})
+        .then(() => setTimeout(tick, wait));
     };
     setTimeout(tick, 800);
   }
@@ -332,8 +354,7 @@
   function burstTick() {
     burstTimer = null;
     if (Date.now() > burstUntil) return;
-    const run = document.visibilityState === 'hidden' ? Promise.resolve() : pollRecent();
-    run
+    pollRecent()
       .catch(() => {})
       .then(() => {
         if (Date.now() <= burstUntil && burstTimer == null) burstTimer = setTimeout(burstTick, BURST_MS);
